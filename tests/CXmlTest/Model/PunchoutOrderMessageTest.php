@@ -14,7 +14,10 @@ use CXml\Model\ItemIn;
 use CXml\Model\Message\PunchOutOrderMessage;
 use CXml\Model\Message\PunchOutOrderMessageHeader;
 use CXml\Model\MoneyWrapper;
+use CXml\Model\MultilanguageString;
 use CXml\Model\PayloadIdentity;
+use CXml\Model\Tax;
+use CXml\Model\TaxDetail;
 use CXml\Payload\PayloadIdentityFactoryInterface;
 use CXml\Serializer;
 use CXml\Validation\DtdValidator;
@@ -94,6 +97,59 @@ final class PunchoutOrderMessageTest extends TestCase implements PayloadIdentity
         $this->dtdValidator->validateAgainstDtd($xml);
 
         $this->assertXmlStringEqualsXmlFile('tests/metadata/cxml/samples/PunchoutOrderMessage.xml', $xml);
+    }
+
+    public function testItemWithTax(): void
+    {
+        $tax = new Tax('EUR', 7447, new MultilanguageString('Value added tax', null, 'de'));
+        $tax->addTaxDetail(new TaxDetail('vat', new MoneyWrapper('EUR', 7447), 19));
+
+        $punchoutOrderMessage = PunchOutOrderMessage::create(
+            '1CX3L4843PPZO',
+            new PunchOutOrderMessageHeader(new MoneyWrapper('EUR', 39195)),
+        )->addPunchoutOrderMessageItem(
+            ItemIn::create(
+                1,
+                new ItemId('5555'),
+                ItemDetail::create(
+                    new Description('Bag', null, 'de'),
+                    'EA',
+                    new MoneyWrapper('EUR', 39195),
+                    [
+                        new Classification('UNSPSC', '80141605'),
+                    ],
+                ),
+                $tax,
+            ),
+        );
+
+        $credential = new Credential('DUNS', '83528721');
+        $cxml = Builder::create('Workchairs cXML Application', 'en-US', $this)
+            ->from($credential)
+            ->to($credential)
+            ->sender($credential)
+            ->payload($punchoutOrderMessage)
+            ->build();
+
+        $serializer = Serializer::create();
+        $xml = $serializer->serialize($cxml);
+        $this->dtdValidator->validateAgainstDtd($xml);
+
+        $itemTax = simplexml_load_string($xml)->Message->PunchOutOrderMessage->ItemIn->Tax;
+        $this->assertXmlStringEqualsXmlString(
+            '<Tax>
+                <Money currency="EUR">74.47</Money>
+                <Description xml:lang="de">Value added tax</Description>
+                <TaxDetail category="vat" percentageRate="19">
+                    <TaxAmount><Money currency="EUR">74.47</Money></TaxAmount>
+                </TaxDetail>
+            </Tax>',
+            (string)$itemTax->asXML(),
+        );
+
+        $payload = $serializer->deserialize($xml)->message?->payload;
+        $this->assertInstanceOf(PunchOutOrderMessage::class, $payload);
+        $this->assertEquals(7447, $payload->getPunchoutOrderMessageItems()[0]->tax->money->getValueCent());
     }
 
     public function newPayloadIdentity(): PayloadIdentity

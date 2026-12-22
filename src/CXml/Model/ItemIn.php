@@ -6,7 +6,7 @@ namespace CXml\Model;
 
 use JMS\Serializer\Annotation as Serializer;
 
-#[Serializer\AccessorOrder(order: 'custom', custom: ['itemId', 'itemDetail'])]
+#[Serializer\AccessorOrder(order: 'custom', custom: ['itemId', 'itemDetail', 'tax'])]
 readonly class ItemIn
 {
     protected function __construct(
@@ -17,6 +17,8 @@ readonly class ItemIn
         public ItemId $itemId,
         #[Serializer\SerializedName('ItemDetail')]
         public ItemDetail $itemDetail,
+        #[Serializer\SerializedName('Tax')]
+        public ?Tax $tax = null,
     ) {
     }
 
@@ -24,11 +26,13 @@ readonly class ItemIn
         int $quantity,
         ItemId $itemId,
         ItemDetail $itemDetail,
+        ?Tax $tax = null,
     ): self {
         return new self(
             $quantity,
             $itemId,
             $itemDetail,
+            $tax,
         );
     }
 

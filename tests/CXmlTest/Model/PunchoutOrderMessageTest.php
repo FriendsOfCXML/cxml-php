@@ -103,6 +103,7 @@ final class PunchoutOrderMessageTest extends TestCase implements PayloadIdentity
     {
         $tax = new Tax('EUR', 7447, new MultilanguageString('Value added tax', null, 'de'));
         $tax->addTaxDetail(new TaxDetail('vat', new MoneyWrapper('EUR', 7447), 19));
+        $tax->addTaxDetail(new TaxDetail('vat', new MoneyWrapper('EUR', 0), 8.1));
 
         $punchoutOrderMessage = PunchOutOrderMessage::create(
             '1CX3L4843PPZO',
@@ -143,13 +144,19 @@ final class PunchoutOrderMessageTest extends TestCase implements PayloadIdentity
                 <TaxDetail category="vat" percentageRate="19">
                     <TaxAmount><Money currency="EUR">74.47</Money></TaxAmount>
                 </TaxDetail>
+                <TaxDetail category="vat" percentageRate="8.1">
+                    <TaxAmount><Money currency="EUR">0.00</Money></TaxAmount>
+                </TaxDetail>
             </Tax>',
             (string)$itemTax->asXML(),
         );
 
         $payload = $serializer->deserialize($xml)->message?->payload;
         $this->assertInstanceOf(PunchOutOrderMessage::class, $payload);
-        $this->assertEquals(7447, $payload->getPunchoutOrderMessageItems()[0]->tax->money->getValueCent());
+
+        $deserializedTax = $payload->getPunchoutOrderMessageItems()[0]->tax;
+        $this->assertSame(7447, $deserializedTax?->money->getValueCent());
+        $this->assertSame(['19', '8.1'], array_map(static fn (TaxDetail $taxDetail): ?string => $taxDetail->percentageRate, $deserializedTax->getTaxDetails()));
     }
 
     public function newPayloadIdentity(): PayloadIdentity

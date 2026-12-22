@@ -33,4 +33,12 @@ class Tax
     {
         $this->taxDetails[] = $taxDetail;
     }
+
+    /**
+     * @return TaxDetail[]
+     */
+    public function getTaxDetails(): array
+    {
+        return $this->taxDetails;
+    }
 }

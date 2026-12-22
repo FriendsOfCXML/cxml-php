@@ -7,6 +7,10 @@ use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveEmptyClassMethodRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPromotedPropertyRector;
 use Rector\DeadCode\Rector\Property\RemoveDefaultValueFromAssignedPropertyRector;
+use Rector\Php82\Rector\Class_\ReadOnlyClassRector;
+use Rector\Php82\Rector\Encapsed\VariableInStringInterpolationFixerRector;
+use Rector\Php82\Rector\FuncCall\Utf8DecodeEncodeToMbConvertEncodingRector;
+use Rector\Php82\Rector\New_\FilesystemIteratorSkipDotsRector;
 use Rector\Php84\Rector\Param\ExplicitNullableParamTypeRector;
 use Rector\PHPUnit\Set\PHPUnitSetList;
 use Rector\Set\ValueObject\SetList;
@@ -20,6 +24,11 @@ return RectorConfig::configure()
     ->withPhpVersion(Rector\ValueObject\PhpVersion::PHP_84) //need this to enable PHP 8.4 features although lower requirement in composer
     ->withRules([
         ExplicitNullableParamTypeRector::class, // php8.4 feature, compatible with php8.0
+        // php8.2 rules; not using withPhpSets(), as withPhpVersion() above would enable rules requiring php > 8.2
+        FilesystemIteratorSkipDotsRector::class,
+        ReadOnlyClassRector::class,
+        Utf8DecodeEncodeToMbConvertEncodingRector::class,
+        VariableInStringInterpolationFixerRector::class,
     ])
     ->withSets([
         SymfonyInternalSetList::JMS_ANNOTATIONS_TO_ATTRIBUTES,
@@ -29,10 +38,7 @@ return RectorConfig::configure()
         SetList::CODE_QUALITY,
         SetList::CODING_STYLE,
         SetList::DEAD_CODE,
-        SetList::PHP_82,
         SetList::PRIVATIZATION,
-        SetList::EARLY_RETURN,
-        SetList::INSTANCEOF,
     ])
     ->withSkip([
         RemoveUnusedPromotedPropertyRector::class,

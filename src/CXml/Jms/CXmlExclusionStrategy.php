@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace CXml\Jms;
 
 use CXml\Model\Comment;
+use CXml\Model\ItemOut;
 use JMS\Serializer\Context;
 use JMS\Serializer\Exclusion\ExclusionStrategyInterface;
+use JMS\Serializer\GraphNavigatorInterface;
 use JMS\Serializer\Metadata\ClassMetadata;
 use JMS\Serializer\Metadata\PropertyMetadata;
 
@@ -22,6 +24,16 @@ class CXmlExclusionStrategy implements ExclusionStrategyInterface
         // Check if we are serializing to XML
         if ('xml' !== $context->getFormat()) {
             return false;
+        }
+
+        if (
+            ItemOut::class === $property->class
+            && 'scheduleLine' === $property->name
+            && GraphNavigatorInterface::DIRECTION_SERIALIZATION === $context->getDirection()
+        ) {
+            // Keep the legacy singular property for readers, but emit every
+            // ScheduleLine from the list mapping so later batches are not dropped.
+            return true;
         }
 
         if (Comment::class === $property->class && 'attachment' === $property->name) {

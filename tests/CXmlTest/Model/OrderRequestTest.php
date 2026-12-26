@@ -30,9 +30,11 @@ use CXml\Payload\PayloadIdentityFactoryInterface;
 use CXml\Serializer;
 use CXml\Validation\DtdValidator;
 use DateTime;
+use DateTimeInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
+use SimpleXMLElement;
 
 /**
  * @internal
@@ -199,6 +201,51 @@ final class OrderRequestTest extends TestCase implements PayloadIdentityFactoryI
         $this->assertXmlStringEqualsXmlFile(__DIR__ . '/../../metadata/cxml/samples/OrderRequest.xml', $xml);
 
         $this->dtdValidator->validateAgainstDtd($xml);
+    }
+
+    public function testUpdatePreservesTheOrderReferenceAndBothRequestedShipments(): void
+    {
+        $sample = (string)file_get_contents(__DIR__ . '/../../metadata/cxml/samples/OrderRequest.xml');
+        $document = new SimpleXMLElement($sample, LIBXML_NONET);
+        $order = $document->Request->OrderRequest;
+        $header = $order->OrderRequestHeader;
+        $header['type'] = 'update';
+        $header['orderVersion'] = '3';
+        $header['isInternalVersion'] = 'yes';
+        $header->addChild('DocumentReference')->addAttribute('payloadID', 'original@example.test');
+
+        $item = $order->ItemOut[0];
+        $item['requestedDeliveryDate'] = '2020-02-28';
+        $item['requestedShipmentDate'] = '2020-02-25T16:00:00-08:00';
+        foreach ([[4, '2020-02-26', '2020-02-28'], [6, '2020-03-04', '2020-03-06']] as [$quantity, $ship, $deliver]) {
+            $schedule = $item->addChild('ScheduleLine');
+            $schedule['quantity'] = (string)$quantity;
+            $schedule['requestedShipmentDate'] = $ship . 'T16:00:00-08:00';
+            $schedule['requestedDeliveryDate'] = $deliver . 'T17:00:00-08:00';
+            $schedule->addChild('UnitOfMeasure', 'EA');
+        }
+
+        $input = (string)$document->asXML();
+        $this->dtdValidator->validateAgainstDtd($input);
+        $output = Serializer::create()->serialize(Serializer::create()->deserialize($input));
+        $this->dtdValidator->validateAgainstDtd($output);
+        $read = Serializer::create()->deserialize($output)->request?->payload;
+        $this->assertInstanceOf(OrderRequest::class, $read);
+        $this->assertSame('3', $read->orderRequestHeader->orderVersion);
+        $this->assertSame('yes', $read->orderRequestHeader->isInternalVersion);
+        $this->assertSame('original@example.test', $read->orderRequestHeader->documentReference?->payloadId);
+
+        [$first, $second] = $read->getItems();
+        $this->assertSame('2020-02-25T16:00:00-08:00', $first->requestedShipmentDate?->format(DateTimeInterface::ATOM));
+        $lines = $first->getScheduleLines();
+        $this->assertCount(2, $lines);
+        $this->assertSame($first->scheduleLine, $lines[0]);
+        $this->assertSame([4, 6], [$lines[0]->quantity, $lines[1]->quantity]);
+        $this->assertSame('2020-03-04T16:00:00-08:00', $lines[1]->requestedShipmentDate?->format(DateTimeInterface::ATOM));
+        $this->assertSame('2020-03-06T17:00:00-08:00', $lines[1]->requestedDeliveryDate->format(DateTimeInterface::ATOM));
+        $this->assertNull($second->scheduleLine);
+        $this->assertNull($second->requestedShipmentDate);
+        $this->assertSame([], $second->getScheduleLines());
     }
 
     public function newPayloadIdentity(): PayloadIdentity

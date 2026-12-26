@@ -8,10 +8,18 @@ use CXml\Model\Trait\CommentsTrait;
 use DateTimeInterface;
 use JMS\Serializer\Annotation as Serializer;
 
-#[Serializer\AccessorOrder(order: 'custom', custom: ['itemId', 'itemDetail', 'shipTo', 'distribution', 'comments', 'controlKeys', 'scheduleLine'])]
+#[Serializer\AccessorOrder(order: 'custom', custom: ['itemId', 'itemDetail', 'shipTo', 'distribution', 'comments', 'controlKeys', 'scheduleLines'])]
 class ItemOut
 {
     use CommentsTrait;
+
+    /**
+     * @var ScheduleLine[]
+     */
+    #[Serializer\XmlList(entry: 'ScheduleLine', inline: true)]
+    #[Serializer\Type('array<CXml\Model\ScheduleLine>')]
+    #[Serializer\SkipWhenEmpty]
+    private array $scheduleLines = [];
 
     private function __construct(
         #[Serializer\XmlAttribute]
@@ -36,7 +44,12 @@ class ItemOut
         public readonly ?ControlKeys $controlKeys = null,
         #[Serializer\SerializedName('ScheduleLine')]
         public readonly ?ScheduleLine $scheduleLine = null,
+        #[Serializer\XmlAttribute]
+        public readonly ?DateTimeInterface $requestedShipmentDate = null,
     ) {
+        if ($scheduleLine instanceof ScheduleLine) {
+            $this->scheduleLines = [$scheduleLine];
+        }
     }
 
     public static function create(
@@ -63,5 +76,33 @@ class ItemOut
         $this->itemDetail->addClassification($classification);
 
         return $this;
+    }
+
+    /**
+     * @return ScheduleLine[]
+     */
+    public function getScheduleLines(): array
+    {
+        $this->shareLegacyScheduleLineWithList();
+
+        return $this->scheduleLines;
+    }
+
+    #[Serializer\PostDeserialize]
+    private function shareLegacyScheduleLineWithList(): void
+    {
+        if (!$this->scheduleLine instanceof ScheduleLine) {
+            return;
+        }
+
+        if ([] === $this->scheduleLines) {
+            $this->scheduleLines = [$this->scheduleLine];
+
+            return;
+        }
+
+        if ($this->scheduleLines[0] !== $this->scheduleLine) {
+            $this->scheduleLines[0] = $this->scheduleLine;
+        }
     }
 }

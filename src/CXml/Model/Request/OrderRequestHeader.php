@@ -8,6 +8,7 @@ use Assert\Assertion;
 use CXml\Model\BillTo;
 use CXml\Model\BusinessPartner;
 use CXml\Model\Contact;
+use CXml\Model\DocumentReference;
 use CXml\Model\MoneyWrapper;
 use CXml\Model\Payment;
 use CXml\Model\PaymentTerm;
@@ -21,7 +22,7 @@ use CXml\Model\Trait\IdReferencesTrait;
 use DateTimeInterface;
 use JMS\Serializer\Annotation as Serializer;
 
-#[Serializer\AccessorOrder(order: 'custom', custom: ['total', 'shipTo', 'billTo', 'businessPartners', 'shipping', 'tax', 'payment', 'paymentTerm', 'contacts', 'comments', 'supplierOrderInfo', 'idReferences', 'extrinsics'])]
+#[Serializer\AccessorOrder(order: 'custom', custom: ['total', 'shipTo', 'billTo', 'businessPartners', 'shipping', 'tax', 'payment', 'paymentTerm', 'contacts', 'comments', 'documentReference', 'supplierOrderInfo', 'idReferences', 'extrinsics'])]
 class OrderRequestHeader
 {
     use CommentsTrait;
@@ -33,6 +34,8 @@ class OrderRequestHeader
     final public const TYPE_UPDATE = 'update';
 
     final public const TYPE_DELETE = 'delete';
+
+    final public const INTERNAL_VERSION_YES = 'yes';
 
     #[Serializer\XmlElement]
     #[Serializer\SerializedName('Shipping')]
@@ -82,6 +85,12 @@ class OrderRequestHeader
         #[Serializer\Type('array<CXml\Model\Contact>')]
         #[Serializer\XmlList(entry: 'Contact', inline: true)]
         private ?array $contacts = null,
+        #[Serializer\XmlAttribute]
+        public readonly ?string $orderVersion = null,
+        #[Serializer\XmlAttribute]
+        public readonly ?string $isInternalVersion = null,
+        #[Serializer\SerializedName('DocumentReference')]
+        public readonly ?DocumentReference $documentReference = null,
     ) {
         $this->shipTo = $shipTo;
 
@@ -90,6 +99,10 @@ class OrderRequestHeader
         }
 
         Assertion::inArray($type, [self::TYPE_NEW, self::TYPE_UPDATE, self::TYPE_DELETE]);
+
+        if (null !== $isInternalVersion) {
+            Assertion::same($isInternalVersion, self::INTERNAL_VERSION_YES);
+        }
     }
 
     public static function create(
@@ -101,8 +114,11 @@ class OrderRequestHeader
         string $type = self::TYPE_NEW,
         ?DateTimeInterface $requestedDeliveryDate = null,
         ?array $contacts = null,
+        ?string $orderVersion = null,
+        ?string $isInternalVersion = null,
+        ?DocumentReference $documentReference = null,
     ): self {
-        return new self($orderId, $orderDate, $shipTo, $billTo, $total, $type, $requestedDeliveryDate, $contacts);
+        return new self($orderId, $orderDate, $shipTo, $billTo, $total, $type, $requestedDeliveryDate, $contacts, $orderVersion, $isInternalVersion, $documentReference);
     }
 
     public function getShipping(): ?Shipping

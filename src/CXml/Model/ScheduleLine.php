@@ -19,6 +19,8 @@ readonly class ScheduleLine
         public DateTimeInterface $requestedDeliveryDate,
         #[Serializer\XmlAttribute]
         public ?int $lineNumber = null,
+        #[Serializer\XmlAttribute]
+        public ?DateTimeInterface $requestedShipmentDate = null,
     ) {
     }
 }
